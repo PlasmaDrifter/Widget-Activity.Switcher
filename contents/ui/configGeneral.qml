@@ -11,27 +11,43 @@ KCM.SimpleKCM {
     id: root
 
     property alias cfg_showNames: showNamesCheckbox.checked
+    property bool cfg_showNamesDefault
     property alias cfg_showIcons: showIconsCheckbox.checked
+    property bool cfg_showIconsDefault
     property alias cfg_layoutOrientation: layoutOrientationComboBox.currentIndex
+    property int cfg_layoutOrientationDefault
     property alias cfg_buttonShape: buttonShapeComboBox.currentIndex
+    property int cfg_buttonShapeDefault
     property alias cfg_cornerRadius: cornerRadiusSpinBox.value
+    property int cfg_cornerRadiusDefault
     property alias cfg_buttonWidth: buttonWidthSpinBox.value
+    property int cfg_buttonWidthDefault
     property alias cfg_buttonHeight: buttonHeightSpinBox.value
+    property int cfg_buttonHeightDefault
     property alias cfg_colorUnselected: colorUnselectedCheckbox.checked
+    property bool cfg_colorUnselectedDefault
     property alias cfg_unselectedOpacity: unselectedOpacitySlider.value
+    property double cfg_unselectedOpacityDefault
     property alias cfg_invertSelectionSizing: invertSelectionSizingCheckbox.checked
+    property bool cfg_invertSelectionSizingDefault
     property alias cfg_sizeRatio: sizeRatioSlider.value
+    property double cfg_sizeRatioDefault
     property alias cfg_animationDuration: animationDurationSpinBox.value
+    property int cfg_animationDurationDefault
     property alias cfg_defaultIconStyle: defaultIconStyleComboBox.currentIndex
+    property int cfg_defaultIconStyleDefault
     property alias cfg_reverseOrder: reverseOrderCheckbox.checked
+    property bool cfg_reverseOrderDefault
     property string cfg_activityColors
+    property string cfg_activityColorsDefault
     property string cfg_activityIcons
+    property string cfg_activityIconsDefault
     property string cfg_customSortOrder
+    property string cfg_customSortOrderDefault
 
     property var activitiesModel: []
 
     readonly property var sortedActivitiesModel: {
-        var dummyOrder = cfg_customSortOrder;
         var current = root.activitiesModel ? root.activitiesModel.slice() : [];
         try {
             var order = JSON.parse(cfg_customSortOrder || "[]");
@@ -144,34 +160,38 @@ KCM.SimpleKCM {
     KIconThemes.IconDialog {
         id: iconDialog
         property string targetActivityId: ""
-        onIconNameChanged: iconName => {
-            if (targetActivityId !== "") {
-                root.updateActivityIcon(targetActivityId, iconName || "");
+        onAccepted: {
+            if (targetActivityId !== "" && iconName !== "") {
+                root.updateActivityIcon(targetActivityId, iconName);
             }
+            targetActivityId = "";
+        }
+        onRejected: {
+            targetActivityId = "";
         }
     }
 
     Kirigami.FormLayout {
         CheckBox {
             id: showNamesCheckbox
-            Kirigami.FormData.label: "Display Name:"
-            text: "Show activity names in buttons"
+            Kirigami.FormData.label: i18n("Display Name:")
+            text: i18n("Show activity names in buttons")
         }
 
         CheckBox {
             id: showIconsCheckbox
-            Kirigami.FormData.label: "Display Icon:"
-            text: "Show icons in buttons"
+            Kirigami.FormData.label: i18n("Display Icon:")
+            text: i18n("Show icons in buttons")
         }
 
         CheckBox {
             id: colorUnselectedCheckbox
-            Kirigami.FormData.label: "Color Unselected:"
-            text: "Apply custom color to unselected buttons"
+            Kirigami.FormData.label: i18n("Color Unselected:")
+            text: i18n("Apply custom color to unselected buttons")
         }
 
         RowLayout {
-            Kirigami.FormData.label: "Unselected Opacity:"
+            Kirigami.FormData.label: i18n("Unselected Opacity:")
             enabled: colorUnselectedCheckbox.checked
             spacing: Kirigami.Units.smallSpacing
 
@@ -191,12 +211,12 @@ KCM.SimpleKCM {
 
         CheckBox {
             id: invertSelectionSizingCheckbox
-            Kirigami.FormData.label: "Invert Selection Sizing:"
-            text: "Make unselected buttons expand instead of the selected one"
+            Kirigami.FormData.label: i18n("Invert Selection Sizing:")
+            text: i18n("Make unselected buttons expand instead of the selected one")
         }
 
         RowLayout {
-            Kirigami.FormData.label: "Sizing Scale Ratio:"
+            Kirigami.FormData.label: i18n("Sizing Scale Ratio:")
             spacing: Kirigami.Units.smallSpacing
 
             Slider {
@@ -215,19 +235,19 @@ KCM.SimpleKCM {
 
         ComboBox {
             id: layoutOrientationComboBox
-            Kirigami.FormData.label: "Orientation:"
-            model: ["Stacked (Vertical)", "Side-by-side (Horizontal)"]
+            Kirigami.FormData.label: i18n("Orientation:")
+            model: [i18n("Stacked (Vertical)"), i18n("Side-by-side (Horizontal)")]
         }
 
         ComboBox {
             id: buttonShapeComboBox
-            Kirigami.FormData.label: "Button Shape:"
-            model: ["Rectangle", "Pill", "Circle", "Rounded Rectangle"]
+            Kirigami.FormData.label: i18n("Button Shape:")
+            model: [i18n("Rectangle"), i18n("Pill"), i18n("Circle"), i18n("Rounded Rectangle")]
         }
 
         SpinBox {
             id: cornerRadiusSpinBox
-            Kirigami.FormData.label: "Corner Radius:"
+            Kirigami.FormData.label: i18n("Corner Radius:")
             from: 1
             to: 100
             stepSize: 1
@@ -236,7 +256,7 @@ KCM.SimpleKCM {
 
         SpinBox {
             id: buttonWidthSpinBox
-            Kirigami.FormData.label: "Button Width:"
+            Kirigami.FormData.label: i18n("Button Width:")
             from: 20
             to: 500
             stepSize: 5
@@ -244,7 +264,7 @@ KCM.SimpleKCM {
 
         SpinBox {
             id: buttonHeightSpinBox
-            Kirigami.FormData.label: "Button Height:"
+            Kirigami.FormData.label: i18n("Button Height:")
             from: 10
             to: 200
             stepSize: 2
@@ -252,7 +272,7 @@ KCM.SimpleKCM {
 
         SpinBox {
             id: animationDurationSpinBox
-            Kirigami.FormData.label: "Resize Animation (ms):"
+            Kirigami.FormData.label: i18n("Resize Animation (ms):")
             from: 0
             to: 5000
             stepSize: 50
@@ -260,26 +280,22 @@ KCM.SimpleKCM {
 
         ComboBox {
             id: defaultIconStyleComboBox
-            Kirigami.FormData.label: "Icon Theme:"
-            model: ["Bubbles White", "Bubbles Black", "Arabic White", "Arabic Black", "Roman White", "Roman Black", "None"]
+            Kirigami.FormData.label: i18n("Icon Theme:")
+            model: [i18n("Bubbles White"), i18n("Bubbles Black"), i18n("Arabic White"), i18n("Arabic Black"), i18n("Roman White"), i18n("Roman Black"), i18n("None")]
         }
 
         CheckBox {
             id: reverseOrderCheckbox
-            Kirigami.FormData.label: "Reverse Order:"
-            text: "Reverse the order of activity buttons"
+            Kirigami.FormData.label: i18n("Reverse Order:")
+            text: i18n("Reverse the order of activity buttons")
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            height: 1
-            color: Qt.rgba(1, 1, 1, 0.1)
+        Kirigami.Separator {
             Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: "Custom Activity Styles"
+            Kirigami.FormData.label: i18n("Custom Activity Styles")
         }
 
         ColumnLayout {
-            Kirigami.FormData.isSection: true
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
 
@@ -338,7 +354,7 @@ KCM.SimpleKCM {
 
                             Component.onCompleted: {
                                 var c = root.getActivityColor(modelData);
-                                color = c ? c : "#ffffff";
+                                color = c ? c : Kirigami.Theme.highlightColor;
                                 colorInitialized = true;
                             }
 
@@ -350,14 +366,14 @@ KCM.SimpleKCM {
                         }
 
                         Button {
-                            text: "Reset Color"
+                            text: i18n("Reset Color")
                             display: AbstractButton.IconOnly
                             icon.name: "edit-clear"
-                            ToolTip.text: "Reset to default theme color"
+                            ToolTip.text: i18n("Reset to default theme color")
                             ToolTip.visible: hovered
                             onClicked: {
                                 colorPicker.colorInitialized = false;
-                                colorPicker.color = "#ffffff";
+                                colorPicker.color = Kirigami.Theme.highlightColor;
                                 colorPicker.colorInitialized = true;
                                 root.resetActivityColor(modelData);
                             }
@@ -365,10 +381,8 @@ KCM.SimpleKCM {
                     }
 
                     // Separator between color and icon picker
-                    Rectangle {
-                        Layout.preferredWidth: 1
+                    Kirigami.Separator {
                         Layout.preferredHeight: Kirigami.Units.gridUnit
-                        color: Qt.rgba(1, 1, 1, 0.15)
                     }
 
                     // Icon customization group
@@ -395,11 +409,10 @@ KCM.SimpleKCM {
                         Button {
                             display: AbstractButton.IconOnly
                             icon.name: "edit-clear"
-                            ToolTip.text: "Reset to default activity icon"
+                            ToolTip.text: i18n("Reset to default activity icon")
                             ToolTip.visible: hovered
                             onClicked: {
                                 root.resetActivityIcon(modelData);
-                                iconSelectBtn.contentItem.source = root.getActivityIcon(modelData, index);
                             }
                         }
                     }

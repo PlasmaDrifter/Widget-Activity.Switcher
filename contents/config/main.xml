@@ -39,7 +39,7 @@
       <default>1.3</default>
     </entry>
     <entry name="activityColors" type="String">
-      <default>{"027ddadb-5273-4710-aff6-ec33a2da7a60":"#a2ff00ff","34f8cc9b-3d8c-4064-9860-a47ea426cd5f":"#bc55ffff"}</default>
+      <default>{}</default>
     </entry>
     <entry name="activityIcons" type="String">
       <default>{}</default>

@@ -3,13 +3,51 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import org.kde.activities as Activities
 import org.kde.plasma.plasmoid
-import org.kde.plasma.core as PlasmaCore
-import org.kde.plasma.components as PlasmaComponents
 import org.kde.taskmanager as TaskManager
 import org.kde.kirigami as Kirigami
 
 PlasmoidItem {
     id: root
+
+    readonly property int activityCount: root.activitiesModel.length
+    readonly property int buttonSpacing: Kirigami.Units.smallSpacing
+    readonly property real baseButtonWidth: {
+        if (Plasmoid.configuration.buttonShape === 2) {
+            return Plasmoid.configuration.buttonHeight;
+        }
+        return Plasmoid.configuration.buttonWidth;
+    }
+    readonly property real expandedButtonWidth: {
+        if (Plasmoid.configuration.buttonShape === 2) {
+            return Plasmoid.configuration.buttonHeight;
+        }
+        return Plasmoid.configuration.buttonWidth * Plasmoid.configuration.sizeRatio;
+    }
+    // Steady-state total width keeps the panel from renegotiating layout on every animation frame
+    // while individual buttons glide with identical OutCubic timing (so sum of widths stays constant).
+    readonly property real steadyHorizontalWidth: {
+        var n = root.activityCount;
+        if (n <= 0) {
+            return 0;
+        }
+        var spacingTotal = Math.max(0, n - 1) * root.buttonSpacing;
+        if (Plasmoid.configuration.buttonShape === 2) {
+            return n * root.baseButtonWidth + spacingTotal;
+        }
+        var currentIndex = root.activitiesModel.indexOf(actInfo.currentActivity);
+        var hasActive = currentIndex !== -1;
+        var invert = Plasmoid.configuration.invertSelectionSizing;
+        var expandedCount = hasActive ? (invert ? Math.max(0, n - 1) : 1) : (invert ? n : 0);
+        var normalCount = n - expandedCount;
+        return expandedCount * root.expandedButtonWidth + normalCount * root.baseButtonWidth + spacingTotal;
+    }
+    readonly property real steadyVerticalHeight: {
+        var n = root.activityCount;
+        if (n <= 0) {
+            return 0;
+        }
+        return n * Plasmoid.configuration.buttonHeight + Math.max(0, n - 1) * root.buttonSpacing;
+    }
 
     implicitWidth: {
         if (Plasmoid.configuration.layoutOrientation === 0) {
@@ -18,13 +56,11 @@ PlasmoidItem {
             }
             return Plasmoid.configuration.buttonWidth * Plasmoid.configuration.sizeRatio + Kirigami.Units.gridUnit;
         }
-        var hItem = layoutLoader.item as Item;
-        return hItem ? hItem.implicitWidth : Kirigami.Units.gridUnit * 10;
+        return root.steadyHorizontalWidth > 0 ? root.steadyHorizontalWidth : Kirigami.Units.gridUnit * 2;
     }
     implicitHeight: {
         if (Plasmoid.configuration.layoutOrientation === 0) {
-            var vItem = layoutLoader.item as Item;
-            return vItem ? vItem.implicitHeight : Kirigami.Units.gridUnit * 5;
+            return root.steadyVerticalHeight > 0 ? root.steadyVerticalHeight : Kirigami.Units.gridUnit * 2;
         }
         return Plasmoid.configuration.buttonHeight + Kirigami.Units.gridUnit * 0.5;
     }
@@ -33,30 +69,40 @@ PlasmoidItem {
     Layout.preferredHeight: implicitHeight
     Layout.minimumWidth: 10
     Layout.minimumHeight: 10
-    
+
+    readonly property var activityColorsMap: {
+        try {
+            var parsed = JSON.parse(Plasmoid.configuration.activityColors || "{}");
+            return (parsed && typeof parsed === "object") ? parsed : ({});
+        } catch (e) {
+            return ({});
+        }
+    }
+
+    readonly property var activityIconsMap: {
+        try {
+            var parsed = JSON.parse(Plasmoid.configuration.activityIcons || "{}");
+            return (parsed && typeof parsed === "object") ? parsed : ({});
+        } catch (e) {
+            return ({});
+        }
+    }
+
     // Parse custom activity color
     function getActivityColor(id) {
-        try {
-            var colors = JSON.parse(Plasmoid.configuration.activityColors);
-            if (colors && colors[id]) {
-                return colors[id];
-            }
-        } catch (e) {}
-        return "";
+        return root.activityColorsMap[id] || "";
     }
 
     // Parse custom activity icon
     function getActivityIcon(id, index) {
         // 1. Custom explicitly assigned icons always override
-        try {
-            var icons = JSON.parse(Plasmoid.configuration.activityIcons);
-            if (icons && icons[id] !== undefined && icons[id] !== "") {
-                return icons[id];
-            }
-        } catch (e) {}
+        if (root.activityIconsMap[id] !== undefined && root.activityIconsMap[id] !== "") {
+            return root.activityIconsMap[id];
+        }
         
         // 2. Default Icon Style sets
         var style = Plasmoid.configuration.defaultIconStyle;
+        var roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
         
         if (style === 0 && index >= 0 && index < 9) {
             // Bubbles White (1.svg - 9.svg)
@@ -72,11 +118,9 @@ PlasmoidItem {
             return Qt.resolvedUrl("icons/arabic/black/" + (index + 1) + ".png");
         } else if (style === 4 && index >= 0 && index < 9) {
             // Roman White (I.png - IX.png)
-            var roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
             return Qt.resolvedUrl("icons/roman/white/" + roman[index] + ".png");
         } else if (style === 5 && index >= 0 && index < 9) {
             // Roman Black (I.png - IX.png)
-            var roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
             return Qt.resolvedUrl("icons/roman/black/" + roman[index] + ".png");
         } else if (style === 6) {
             // None - fall through to fallback
@@ -176,6 +220,9 @@ PlasmoidItem {
             id: activityBtn
             clip: true
 
+            required property string modelData
+            required property int index
+
             readonly property string activityId: modelData
             readonly property bool isCurrent: actInfo.currentActivity === activityId
             readonly property string customColorStr: root.getActivityColor(activityId)
@@ -184,9 +231,19 @@ PlasmoidItem {
 
             readonly property bool canExpand: Plasmoid.configuration.buttonShape !== 2 // Circles don't expand to ovals
 
-            // Center vertically in horizontal row, center horizontally in vertical column
-            x: (Plasmoid.configuration.layoutOrientation === 0 && parent) ? (parent.width - width) / 2 : 0
-            y: (Plasmoid.configuration.layoutOrientation === 1 && parent) ? (parent.height - height) / 2 : 0
+            // Bind only the cross-axis so Row owns x and Column owns y without positioner conflicts.
+            Binding {
+                target: activityBtn
+                property: "x"
+                value: activityBtn.parent ? (activityBtn.parent.width - activityBtn.width) / 2 : 0
+                when: Plasmoid.configuration.layoutOrientation === 0 && !!activityBtn.parent
+            }
+            Binding {
+                target: activityBtn
+                property: "y"
+                value: activityBtn.parent ? (activityBtn.parent.height - activityBtn.height) / 2 : 0
+                when: Plasmoid.configuration.layoutOrientation === 1 && !!activityBtn.parent
+            }
 
             // Width of button depends on layout orientation, shape, and active state
             width: {
@@ -261,7 +318,7 @@ PlasmoidItem {
                     
                     width: Plasmoid.configuration.showIcons ? Kirigami.Units.iconSizes.small : 0
                     height: Plasmoid.configuration.showIcons ? Kirigami.Units.iconSizes.small : 0
-                    source: root.getActivityIcon(activityBtn.activityId, index)
+                    source: Plasmoid.configuration.showIcons ? root.getActivityIcon(activityBtn.activityId, activityBtn.index) : ""
                     visible: Plasmoid.configuration.showIcons
 
                     color: {
@@ -316,7 +373,7 @@ PlasmoidItem {
             // Smooth width animation on activity change (expansion)
             Behavior on width {
                 NumberAnimation {
-                    duration: plasmoid.configuration.animationDuration
+                    duration: Plasmoid.configuration.animationDuration
                     easing.type: Easing.OutCubic
                 }
             }
